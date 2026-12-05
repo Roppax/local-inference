@@ -2,8 +2,24 @@
 #include "basalt/models/qwen4exp/vision_geometry.hpp"
 #include "context.hpp"
 #include "basalt/core/cuda_cc.hpp"
+#include "basalt/platform/memory.hpp"
+
+#include <string>
 
 namespace basalt::models::qwen4exp::generate {
+
+namespace {
+// Bytes of one n-gram table row in `fmt` (PleTable::format) at `hd` values; 0 for a format it does not know.
+uint64_t ple_row_bytes(const std::string& fmt, int hd) {
+    if (fmt == "Q8_0") return (uint64_t) hd / 32 * 34;
+    if (fmt == "IQ4_NL") return (uint64_t) hd / 32 * 18;
+    if (fmt == "Q5_0") return (uint64_t) hd / 32 * 22;
+    if (fmt == "Q5_1") return (uint64_t) hd / 32 * 24;
+    if (fmt == "BF16") return (uint64_t) hd * 2;
+    if (fmt.rfind("EXL3R_", 0) == 0) return (uint64_t) basalt::kernels::ple_exl3_row_bytes(std::stoi(fmt.substr(6)), hd);
+    return 0;
+}
+}  // namespace
 
 int vision(Context& context) {
     auto& o = *context.o;
@@ -40,14 +56,34 @@ int vision(Context& context) {
     float* ple_emb_dev = nullptr;
     float* ple_scratch = nullptr;
     if (has_ple) {
+        // --ple-io auto (the default): the table in RAM when it fits the RAM budget (available RAM less --ram-reserve-mib)
+        // with 4 GiB to spare, else direct reads.  A drive with slow random reads (a virtual disk, a USB or rotational
+        // drive) stalls direct reads on every token; RAM avoids it whenever the machine has the room.
+        std::string ple_io = o.ple_io;
+        if (ple_io == "auto") {
+            ple_io = "direct";
+            basalt::kernels::PleTable probe;
+            basalt::kernels::PleIoOptions popt;
+            popt.consts = ple_consts;
+            popt.cache_rows = 0;
+            std::string perr;
+            if (probe.open(o.model, perr, popt)) {
+                const uint64_t need = probe.rows() * ple_row_bytes(probe.format(), probe.head_dim());
+                bool known = false;
+                const uint64_t budget = basalt::platform::ram_budget(&known);
+                if (need > 0 && known && budget >= need + (4ull << 30)) ple_io = "ram";
+                basalt::log::info("basalt generate", "--ple-io auto: %s (table %.1f GiB, RAM budget %.1f GiB)",
+                                  ple_io.c_str(), (double) need / (1ull << 30), (double) budget / (1ull << 30));
+            }
+        }
         basalt::kernels::PleIoOptions pio;
-        pio.mode = o.ple_io == "ram" ? basalt::kernels::PleIo::Mmap : basalt::kernels::PleIo::Direct;
-        if (o.ple_io == "mapped") {
+        pio.mode = ple_io == "ram" ? basalt::kernels::PleIo::Mmap : basalt::kernels::PleIo::Direct;
+        if (ple_io == "mapped") {
             if (basalt::core::kCudaCC != 121 || multi_gpu)
                 return fatal_start_error("--ple-io mapped requires a single GB10");
             pio.mode = basalt::kernels::PleIo::MappedGpu;
         }
-        pio.lock = o.ple_io == "ram";
+        pio.lock = ple_io == "ram";
         pio.consts = ple_consts;
         const auto tpl = Clock::now();
         pio.max_inflight = (uint32_t) o.ple_inflight;

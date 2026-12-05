@@ -1,3 +1,4 @@
+#include "basalt/core/diag.hpp"
 #include "basalt/core/device_copy.hpp"
 #include "common.hpp"
 #include "expert_plan.hpp"
@@ -49,6 +50,12 @@ int Verifier::head_keep() const {
         (sampling_.penalty_repeat != 1.0f || sampling_.penalty_freq != 0.0f || sampling_.penalty_present != 0.0f))
         return 0;
     if (sampling_.greedy || sampling_.temperature <= 0.0f) return 1;
+    // A sampled row's top-k: the 4-bit screen seldom narrows a sampled distribution (its bounds leave most rows above
+    // the k-th threshold), so the exact pass would score nearly every row after the screen read half of them. The exact
+    // pass alone is cheaper: on an RTX 5090, conv and prose windows 0.22 ms shorter, struct (greedy) unchanged.
+    // --exp q80p_sampled=1 screens sampled rows as before.
+    static const bool screen_sampled = basalt::core::exp_flag("q80p_sampled", 0.0) != 0.0;
+    if (!screen_sampled) return 0;
     const int n = sampler_list_len(sampling_.top_k, (int) n_vocab_);
     return n <= kQ80pKeepMax ? n : 0;
 }

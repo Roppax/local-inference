@@ -42,7 +42,8 @@ int QfnEngine::init_slots() {
     commit_open = false;
     df2_fixed_win_ = (int) basalt::core::exp_flag("df2_fixed_win", 0.0);
     df2_measured_ = (int) basalt::core::exp_flag("df2_measured", 0.0);
-    df2_solo_policy_ = (int) basalt::core::exp_flag("df2_solo_policy", 1.0);
+    // 0 (full windows): every tuned 5090 / PRO 4500 recipe runs it; the row-cost policy (1) lost 7% at c=1 on the 5090
+    df2_solo_policy_ = (int) basalt::core::exp_flag("df2_solo_policy", 0.0);
     df2_solo_drafts_ = (int) basalt::core::exp_flag("df2_solo_drafts", 1.0);
     df2_row_cost_ = basalt::core::exp_flag("df2_row_cost", 0.035);
     df2_c4_cap_ = (int) basalt::core::exp_flag("df2_c4_cap", 0.0);

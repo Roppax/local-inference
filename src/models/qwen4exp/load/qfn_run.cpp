@@ -99,11 +99,12 @@ int run_engine(Options& o, std::vector<program::GpuCard>& chosen_cards) {
         if (o.drafter == "mtp" && !has_mtp) return fatal_start_error(o.model + " has no MTP drafter");
         if (block) o.dflash2 = o.model;
         else if (has_mtp && !nvfp4_df2) o.mtp = o.model;
-        // --exp q80p_2048=1: a 2048-wide Q8_0 head in bit planes (q80p 4+4 screen, draft-seeded exact threshold).  The MTP
-        // draft head and the BF16 block drafter read the head's Q8_0 rows, so it stays off beside them.
-        if (basalt::core::exp_flag("q80p_2048", 0.0) != 0.0) {
+        // q80p_2048: a 2048-wide Q8_0 head in bit planes (q80p 4+4 screen, draft-seeded exact threshold), on by default.
+        // The MTP draft head and the BF16 block drafter read the head's Q8_0 rows, so it stays off beside them (a warning
+        // only when --exp q80p_2048=1 asked for it); --exp q80p_2048=0 turns it off.
+        if (const double q80p = basalt::core::exp_flag("q80p_2048", -1.0); q80p != 0.0) {
             const bool q8_rows = !o.mtp.empty() || !o.dflash2.empty();
-            if (q8_rows)
+            if (q8_rows && q80p > 0.0)
                 basalt::log::warn("basalt", "--exp q80p_2048=1 ignored: the %s reads the head's Q8_0 rows",
                                   o.mtp.empty() ? "BF16 DFlash 2 drafter" : "MTP draft head");
             basalt::kernels::q80p_set_2048(!q8_rows);
