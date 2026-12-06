@@ -1,0 +1,36 @@
+[server] legend   pp=prompt read  tg=generation  c=cached  acc=drafts accepted  dl=tokens per window  hit=expert cache  pcie=routed experts over PCIe
+[server] ready    http://127.0.0.1:18790/v1  openai+anthropic  stats http://127.0.0.1:18790/
+[server] Qwen4-35B-A3B  kv=int8 ctx=16384 prompt-cache=0 max-running=1 spec=8 temp=1.0 top_p=0.95 top_k=20
+[server] engine log: ~/.cache/basalt/c574944cd5f5af22/engine.log
+[server] planning weight allocation
+[server] warning: the n-gram table (~/lab/.venvs/basalt-pack-85d2c86/Qwen4-35B-A3B-NVFP4.basalt) is on a rotational disk (sdd): --ple-io direct reads it at random and can stall a prompt for minutes. --ple-io ram (it then needs RAM for the table) or the model on an SSD is recommended
+[server] auto     ram-experts=4.3GB pool-affinity=auto pool=11
+[server] placed   ram 0.5GiB 0.2s
+[server] placed   cuda0 18.9GiB 4.7s
+[server] warning: the device-planned MoE tail is off: every expert is resident
+[server] loaded   19.4GiB 5.3s  cuda0=18.9GiB ram=0.5GiB
+[server] kv       0.1/0.3GiB cuda0 elastic slots=1
+[server] slots    slots 1 × up to 16384 ctx, others queue
+[server] weights  loaded, ctx=16384 images=off
+[server] s1 done  pp=78/0c 0.3s  tg=64 659.8t/s acc=77% dl=5.3  ttft=0.4s  end=length
+[server] live | s1 tg=660/2400 737.6t/s | total 738t/s
+[server] s1 done  pp=78/0c 0.1s  tg=1975 745.1t/s acc=63% dl=4.7  ttft=0.1s  end=stop
+[server] live | s1 tg=784/2400 873.7t/s | total 874t/s
+[server] s1 done  pp=78/0c 0.1s  tg=1975 853.0t/s acc=64% dl=4.7  ttft=0.1s  end=stop
+[server] live | s1 tg=788/2400 877.2t/s | total 877t/s
+[server] s1 done  pp=78/0c 0.1s  tg=1975 856.1t/s acc=64% dl=4.7  ttft=0.1s  end=stop
+[server] s1 done  pp=54/0c 0.0s  tg=64 383.7t/s acc=33% dl=2.4  ttft=0.1s  end=length
+[server] live | s1 tg=349/2400 366.3t/s | total 366t/s
+[server] s1 done  pp=54/0c 0.0s  tg=580 365.6t/s acc=31% dl=2.1  ttft=0.0s  end=stop
+[server] live | s1 tg=427/2400 448.1t/s | total 448t/s
+[server] s1 done  pp=54/0c 0.0s  tg=580 443.3t/s acc=31% dl=2.1  ttft=0.0s  end=stop
+[server] s1 done  pp=54/0c 0.0s  tg=580 444.0t/s acc=31% dl=2.1  ttft=0.0s  end=stop
+[server] s1 done  pp=81/0c 0.1s  tg=64 797.0t/s acc=77% dl=5.3  ttft=0.1s  end=length
+[server] live | s1 tg=827/2400 911.5t/s | total 912t/s
+[server] s1 done  pp=81/0c 0.1s  tg=1910 853.7t/s acc=71% dl=5.4  ttft=0.1s  end=stop
+[server] live | s1 tg=901/2400 1009.1t/s | total 1009t/s
+[server] s1 done  pp=81/0c 0.1s  tg=1910 955.5t/s acc=71% dl=5.4  ttft=0.1s  end=stop
+[server] live | s1 tg=909/2400 1007.0t/s | total 1007t/s
+[server] s1 done  pp=81/0c 0.1s  tg=1910 954.0t/s acc=71% dl=5.4  ttft=0.1s  end=stop
+[server] stopping (Ctrl+C again to force)
+[server] stopped

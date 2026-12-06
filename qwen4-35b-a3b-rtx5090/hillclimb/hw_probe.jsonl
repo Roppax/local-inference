@@ -1,0 +1,20 @@
+{"probe": "device", "name": "NVIDIA GeForce RTX 5090", "sms": 170, "mem_gib": 31.84234619140625, "torch": "2.14.0+cu130", "cuda": "13.0"}
+{"probe": "d2d_copy", "bytes": 4294967296, "gbps_median": 1517.8665565364543, "gbps_best": 1522.3125751765258, "smi": "195, 13801, 66.88, 39"}
+{"probe": "read_reduce", "bytes": 4294967296, "gbps_median": 305.49123714501985, "gbps_best": 306.82336129192953, "smi": "2715, 13801, 126.15, 41"}
+{"probe": "gemm_bf16", "n": 4096, "tflops_median": 191.50450352450778, "tflops_best": 209.37782396352452, "smi": "2715, 13801, 225.84, 41"}
+{"probe": "gemm_fp8", "n": 4096, "tflops_median": 446.53191094658507, "tflops_best": 463.1691219141102, "smi": "2715, 13801, 225.84, 41"}
+{"probe": "gemm_bf16", "n": 8192, "tflops_median": 222.66768536958196, "tflops_best": 232.26553174636226, "smi": "2797, 13801, 264.13, 45"}
+{"probe": "gemm_fp8", "n": 8192, "tflops_median": 618.7543525466001, "tflops_best": 670.8658793581722, "smi": "2797, 13801, 318.17, 45"}
+{"probe": "h2d_pinned", "bytes": 1073741824, "gbps_median": 57.87352466410706, "gbps_best": 57.88520614839879}
+{"probe": "launch_eager", "us_per_kernel": 5.251248121261596}
+{"probe": "launch_graph", "us_per_kernel": 0.9696480035781861}
+{"probe": "read_triton", "block": 1024, "iters": 4, "gbps_median": 1655.02705501295}
+{"probe": "read_triton", "block": 1024, "iters": 8, "gbps_median": 1686.576092164184}
+{"probe": "read_triton", "block": 1024, "iters": 16, "gbps_median": 1682.8120358550402}
+{"probe": "read_triton", "block": 2048, "iters": 4, "gbps_median": 1685.5594901180234}
+{"probe": "read_triton", "block": 2048, "iters": 8, "gbps_median": 1686.279443429823}
+{"probe": "read_triton", "block": 2048, "iters": 16, "gbps_median": 1681.9263680504532}
+{"probe": "read_triton", "block": 4096, "iters": 4, "gbps_median": 1685.9828990310991}
+{"probe": "read_triton", "block": 4096, "iters": 8, "gbps_median": 1649.6973859900609}
+{"probe": "read_triton", "block": 4096, "iters": 16, "gbps_median": 1670.1226187657207}
+{"probe": "read_triton_best", "gbps": 1686.576092164184}

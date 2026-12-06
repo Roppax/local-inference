@@ -1,0 +1,169 @@
+{
+ "reference": "base",
+ "pairs": {
+  "v2 vs base": {
+   "equal_rows": 7,
+   "rows": 7,
+   "tokens": 2560,
+   "detail": {
+    "solo:conv": {
+     "equal": true,
+     "len": 512,
+     "first_diff": null
+    },
+    "solo:struct": {
+     "equal": true,
+     "len": 512,
+     "first_diff": null
+    },
+    "solo:prose": {
+     "equal": true,
+     "len": 512,
+     "first_diff": null
+    },
+    "batch0:conv": {
+     "equal": true,
+     "len": 256,
+     "first_diff": null
+    },
+    "batch1:struct": {
+     "equal": true,
+     "len": 256,
+     "first_diff": null
+    },
+    "batch2:prose": {
+     "equal": true,
+     "len": 256,
+     "first_diff": null
+    },
+    "batch3:struct": {
+     "equal": true,
+     "len": 256,
+     "first_diff": null
+    }
+   }
+  },
+  "v2-spec0 vs base": {
+   "equal_rows": 7,
+   "rows": 7,
+   "tokens": 2560,
+   "detail": {
+    "solo:conv": {
+     "equal": true,
+     "len": 512,
+     "first_diff": null
+    },
+    "solo:struct": {
+     "equal": true,
+     "len": 512,
+     "first_diff": null
+    },
+    "solo:prose": {
+     "equal": true,
+     "len": 512,
+     "first_diff": null
+    },
+    "batch0:conv": {
+     "equal": true,
+     "len": 256,
+     "first_diff": null
+    },
+    "batch1:struct": {
+     "equal": true,
+     "len": 256,
+     "first_diff": null
+    },
+    "batch2:prose": {
+     "equal": true,
+     "len": 256,
+     "first_diff": null
+    },
+    "batch3:struct": {
+     "equal": true,
+     "len": 256,
+     "first_diff": null
+    }
+   }
+  },
+  "base-spec0 vs base": {
+   "equal_rows": 7,
+   "rows": 7,
+   "tokens": 2560,
+   "detail": {
+    "solo:conv": {
+     "equal": true,
+     "len": 512,
+     "first_diff": null
+    },
+    "solo:struct": {
+     "equal": true,
+     "len": 512,
+     "first_diff": null
+    },
+    "solo:prose": {
+     "equal": true,
+     "len": 512,
+     "first_diff": null
+    },
+    "batch0:conv": {
+     "equal": true,
+     "len": 256,
+     "first_diff": null
+    },
+    "batch1:struct": {
+     "equal": true,
+     "len": 256,
+     "first_diff": null
+    },
+    "batch2:prose": {
+     "equal": true,
+     "len": 256,
+     "first_diff": null
+    },
+    "batch3:struct": {
+     "equal": true,
+     "len": 256,
+     "first_diff": null
+    }
+   }
+  }
+ },
+ "digests": {
+  "base": {
+   "solo:conv": "1207a5bfe575b93d",
+   "solo:struct": "86b595c9d53e87d2",
+   "solo:prose": "62ca177c666de993",
+   "batch0:conv": "c938e3ae1a44eb05",
+   "batch1:struct": "063c90c5a6dac58e",
+   "batch2:prose": "847432ccf144a19c",
+   "batch3:struct": "063c90c5a6dac58e"
+  },
+  "v2": {
+   "solo:conv": "1207a5bfe575b93d",
+   "solo:struct": "86b595c9d53e87d2",
+   "solo:prose": "62ca177c666de993",
+   "batch0:conv": "c938e3ae1a44eb05",
+   "batch1:struct": "063c90c5a6dac58e",
+   "batch2:prose": "847432ccf144a19c",
+   "batch3:struct": "063c90c5a6dac58e"
+  },
+  "v2-spec0": {
+   "solo:conv": "1207a5bfe575b93d",
+   "solo:struct": "86b595c9d53e87d2",
+   "solo:prose": "62ca177c666de993",
+   "batch0:conv": "c938e3ae1a44eb05",
+   "batch1:struct": "063c90c5a6dac58e",
+   "batch2:prose": "847432ccf144a19c",
+   "batch3:struct": "063c90c5a6dac58e"
+  },
+  "base-spec0": {
+   "solo:conv": "1207a5bfe575b93d",
+   "solo:struct": "86b595c9d53e87d2",
+   "solo:prose": "62ca177c666de993",
+   "batch0:conv": "c938e3ae1a44eb05",
+   "batch1:struct": "063c90c5a6dac58e",
+   "batch2:prose": "847432ccf144a19c",
+   "batch3:struct": "063c90c5a6dac58e"
+  }
+ }
+}

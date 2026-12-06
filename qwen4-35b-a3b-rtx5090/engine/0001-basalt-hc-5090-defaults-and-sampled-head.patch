@@ -1,0 +1,208 @@
+From 4ca17f50fc158d59d4eed624ec95db84395dfc9f Mon Sep 17 00:00:00 2001
+From: Robert Reder <81647774+Roppax@users.noreply.github.com>
+Date: Sat, 5 Dec 2026 18:49:57 -0500
+Subject: [PATCH] qwen4exp: defaults for one RTX 5090 serving one request;
+ sampled windows skip the head screen
+
+- --ple-io auto (default): the n-gram table in RAM when it fits the RAM budget with 4 GiB to spare, else direct reads. On a WSL2 host the vhdx makes direct reads stall the first pass of every prompt and fixture.
+- df2_solo_policy defaults to 0 (full DFlash 2 windows) and q80p_2048 to on, as every tuned 5090 recipe runs them.
+- A sampled row skips the 4-bit head screen: with a sampled distribution the screen leaves most rows above the top-k threshold, so the exact pass alone is cheaper (--exp q80p_sampled=1 restores the screen).
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+---
+ include/basalt/program/options.hpp            |  7 ++--
+ src/models/qwen4exp/cli/options.cpp           |  2 +-
+ .../qwen4exp/decode/verify/sampling.cpp       |  7 ++++
+ src/models/qwen4exp/load/qfn_run.cpp          |  9 ++--
+ src/models/qwen4exp/load/vision.cpp           | 42 +++++++++++++++++--
+ src/models/qwen4exp/serve/qfn_serve.cpp       |  3 +-
+ src/program/cli/help.cpp                      |  3 +-
+ src/program/generate/adapter.cpp              |  2 +-
+ 8 files changed, 61 insertions(+), 14 deletions(-)
+
+diff --git a/include/basalt/program/options.hpp b/include/basalt/program/options.hpp
+index 3b83ba5e..24eca086 100644
+--- a/include/basalt/program/options.hpp
++++ b/include/basalt/program/options.hpp
+@@ -58,9 +58,10 @@ struct CommonOptions {
+     /// --kv-resident N: K/V streaming, N cells of each attention layer in VRAM and the rest in page-locked RAM (0: all in
+     /// VRAM), for the models that take it
+     int64_t kv_resident = 0;
+-    /// --ple-io direct|ram: how the n-gram table is read (direct = unbuffered SSD reads, ram = memory-mapped in RAM),
+-    /// for the models with an n-gram table
+-    std::string ple_io = "direct";
++    /// --ple-io auto|direct|ram: how the n-gram table is read (direct = unbuffered SSD reads, ram = memory-mapped in RAM),
++    /// for the models with an n-gram table.  auto (the default): ram when the table fits the RAM budget with room to
++    /// spare, else direct; models without auto read it as direct
++    std::string ple_io = "auto";
+     int diag_rows = 0;
+     /// --diag-gpu-cut N: diagnostic, a two-card split's second card from layer N on, whatever the shares give (0: off)
+     int diag_gpu_cut = 0;
+diff --git a/src/models/qwen4exp/cli/options.cpp b/src/models/qwen4exp/cli/options.cpp
+index 7da997d3..475b0bbc 100644
+--- a/src/models/qwen4exp/cli/options.cpp
++++ b/src/models/qwen4exp/cli/options.cpp
+@@ -88,7 +88,7 @@ std::optional<int> prepare_input_options(Options& o) {
+         return 2;
+     }
+ 
+-    if ((o.ple_io != "direct" && o.ple_io != "ram" && o.ple_io != "mapped") || o.ple_row_cache < 0 || o.ple_inflight < 1 ||
++    if ((o.ple_io != "auto" && o.ple_io != "direct" && o.ple_io != "ram" && o.ple_io != "mapped") || o.ple_row_cache < 0 || o.ple_inflight < 1 ||
+         o.ple_inflight > 1024 || !(o.ple_delay_us >= 0)) {
+         basalt::log::error("basalt generate", "invalid --ple-io/--ple-row-cache/--ple-inflight/--ple-delay-us");
+         return 2;
+diff --git a/src/models/qwen4exp/decode/verify/sampling.cpp b/src/models/qwen4exp/decode/verify/sampling.cpp
+index a235d5bc..77ce890e 100644
+--- a/src/models/qwen4exp/decode/verify/sampling.cpp
++++ b/src/models/qwen4exp/decode/verify/sampling.cpp
+@@ -1,3 +1,4 @@
++#include "basalt/core/diag.hpp"
+ #include "basalt/core/device_copy.hpp"
+ #include "common.hpp"
+ #include "expert_plan.hpp"
+@@ -49,6 +50,12 @@ int Verifier::head_keep() const {
+         (sampling_.penalty_repeat != 1.0f || sampling_.penalty_freq != 0.0f || sampling_.penalty_present != 0.0f))
+         return 0;
+     if (sampling_.greedy || sampling_.temperature <= 0.0f) return 1;
++    // A sampled row's top-k: the 4-bit screen seldom narrows a sampled distribution (its bounds leave most rows above
++    // the k-th threshold), so the exact pass would score nearly every row after the screen read half of them. The exact
++    // pass alone is cheaper: on an RTX 5090, conv and prose windows 0.22 ms shorter, struct (greedy) unchanged.
++    // --exp q80p_sampled=1 screens sampled rows as before.
++    static const bool screen_sampled = basalt::core::exp_flag("q80p_sampled", 0.0) != 0.0;
++    if (!screen_sampled) return 0;
+     const int n = sampler_list_len(sampling_.top_k, (int) n_vocab_);
+     return n <= kQ80pKeepMax ? n : 0;
+ }
+diff --git a/src/models/qwen4exp/load/qfn_run.cpp b/src/models/qwen4exp/load/qfn_run.cpp
+index d8bf21bf..1cc54eb3 100644
+--- a/src/models/qwen4exp/load/qfn_run.cpp
++++ b/src/models/qwen4exp/load/qfn_run.cpp
+@@ -99,11 +99,12 @@ int run_engine(Options& o, std::vector<program::GpuCard>& chosen_cards) {
+         if (o.drafter == "mtp" && !has_mtp) return fatal_start_error(o.model + " has no MTP drafter");
+         if (block) o.dflash2 = o.model;
+         else if (has_mtp && !nvfp4_df2) o.mtp = o.model;
+-        // --exp q80p_2048=1: a 2048-wide Q8_0 head in bit planes (q80p 4+4 screen, draft-seeded exact threshold).  The MTP
+-        // draft head and the BF16 block drafter read the head's Q8_0 rows, so it stays off beside them.
+-        if (basalt::core::exp_flag("q80p_2048", 0.0) != 0.0) {
++        // q80p_2048: a 2048-wide Q8_0 head in bit planes (q80p 4+4 screen, draft-seeded exact threshold), on by default.
++        // The MTP draft head and the BF16 block drafter read the head's Q8_0 rows, so it stays off beside them (a warning
++        // only when --exp q80p_2048=1 asked for it); --exp q80p_2048=0 turns it off.
++        if (const double q80p = basalt::core::exp_flag("q80p_2048", -1.0); q80p != 0.0) {
+             const bool q8_rows = !o.mtp.empty() || !o.dflash2.empty();
+-            if (q8_rows)
++            if (q8_rows && q80p > 0.0)
+                 basalt::log::warn("basalt", "--exp q80p_2048=1 ignored: the %s reads the head's Q8_0 rows",
+                                   o.mtp.empty() ? "BF16 DFlash 2 drafter" : "MTP draft head");
+             basalt::kernels::q80p_set_2048(!q8_rows);
+diff --git a/src/models/qwen4exp/load/vision.cpp b/src/models/qwen4exp/load/vision.cpp
+index 8414b247..ab740e41 100644
+--- a/src/models/qwen4exp/load/vision.cpp
++++ b/src/models/qwen4exp/load/vision.cpp
+@@ -2,9 +2,25 @@
+ #include "basalt/models/qwen4exp/vision_geometry.hpp"
+ #include "context.hpp"
+ #include "basalt/core/cuda_cc.hpp"
++#include "basalt/platform/memory.hpp"
++
++#include <string>
+ 
+ namespace basalt::models::qwen4exp::generate {
+ 
++namespace {
++// Bytes of one n-gram table row in `fmt` (PleTable::format) at `hd` values; 0 for a format it does not know.
++uint64_t ple_row_bytes(const std::string& fmt, int hd) {
++    if (fmt == "Q8_0") return (uint64_t) hd / 32 * 34;
++    if (fmt == "IQ4_NL") return (uint64_t) hd / 32 * 18;
++    if (fmt == "Q5_0") return (uint64_t) hd / 32 * 22;
++    if (fmt == "Q5_1") return (uint64_t) hd / 32 * 24;
++    if (fmt == "BF16") return (uint64_t) hd * 2;
++    if (fmt.rfind("EXL3R_", 0) == 0) return (uint64_t) basalt::kernels::ple_exl3_row_bytes(std::stoi(fmt.substr(6)), hd);
++    return 0;
++}
++}  // namespace
++
+ int vision(Context& context) {
+     auto& o = *context.o;
+     auto& multi_gpu = *context.multi_gpu;
+@@ -40,14 +56,34 @@ int vision(Context& context) {
+     float* ple_emb_dev = nullptr;
+     float* ple_scratch = nullptr;
+     if (has_ple) {
++        // --ple-io auto (the default): the table in RAM when it fits the RAM budget (available RAM less --ram-reserve-mib)
++        // with 4 GiB to spare, else direct reads.  A drive with slow random reads (a virtual disk, a USB or rotational
++        // drive) stalls direct reads on every token; RAM avoids it whenever the machine has the room.
++        std::string ple_io = o.ple_io;
++        if (ple_io == "auto") {
++            ple_io = "direct";
++            basalt::kernels::PleTable probe;
++            basalt::kernels::PleIoOptions popt;
++            popt.consts = ple_consts;
++            popt.cache_rows = 0;
++            std::string perr;
++            if (probe.open(o.model, perr, popt)) {
++                const uint64_t need = probe.rows() * ple_row_bytes(probe.format(), probe.head_dim());
++                bool known = false;
++                const uint64_t budget = basalt::platform::ram_budget(&known);
++                if (need > 0 && known && budget >= need + (4ull << 30)) ple_io = "ram";
++                basalt::log::info("basalt generate", "--ple-io auto: %s (table %.1f GiB, RAM budget %.1f GiB)",
++                                  ple_io.c_str(), (double) need / (1ull << 30), (double) budget / (1ull << 30));
++            }
++        }
+         basalt::kernels::PleIoOptions pio;
+-        pio.mode = o.ple_io == "ram" ? basalt::kernels::PleIo::Mmap : basalt::kernels::PleIo::Direct;
+-        if (o.ple_io == "mapped") {
++        pio.mode = ple_io == "ram" ? basalt::kernels::PleIo::Mmap : basalt::kernels::PleIo::Direct;
++        if (ple_io == "mapped") {
+             if (basalt::core::kCudaCC != 121 || multi_gpu)
+                 return fatal_start_error("--ple-io mapped requires a single GB10");
+             pio.mode = basalt::kernels::PleIo::MappedGpu;
+         }
+-        pio.lock = o.ple_io == "ram";
++        pio.lock = ple_io == "ram";
+         pio.consts = ple_consts;
+         const auto tpl = Clock::now();
+         pio.max_inflight = (uint32_t) o.ple_inflight;
+diff --git a/src/models/qwen4exp/serve/qfn_serve.cpp b/src/models/qwen4exp/serve/qfn_serve.cpp
+index b8c666b3..26735ca9 100644
+--- a/src/models/qwen4exp/serve/qfn_serve.cpp
++++ b/src/models/qwen4exp/serve/qfn_serve.cpp
+@@ -42,7 +42,8 @@ int QfnEngine::init_slots() {
+     commit_open = false;
+     df2_fixed_win_ = (int) basalt::core::exp_flag("df2_fixed_win", 0.0);
+     df2_measured_ = (int) basalt::core::exp_flag("df2_measured", 0.0);
+-    df2_solo_policy_ = (int) basalt::core::exp_flag("df2_solo_policy", 1.0);
++    // 0 (full windows): every tuned 5090 / PRO 4500 recipe runs it; the row-cost policy (1) lost 7% at c=1 on the 5090
++    df2_solo_policy_ = (int) basalt::core::exp_flag("df2_solo_policy", 0.0);
+     df2_solo_drafts_ = (int) basalt::core::exp_flag("df2_solo_drafts", 1.0);
+     df2_row_cost_ = basalt::core::exp_flag("df2_row_cost", 0.035);
+     df2_c4_cap_ = (int) basalt::core::exp_flag("df2_c4_cap", 0.0);
+diff --git a/src/program/cli/help.cpp b/src/program/cli/help.cpp
+index 01beb411..f01284fa 100644
+--- a/src/program/cli/help.cpp
++++ b/src/program/cli/help.cpp
+@@ -24,7 +24,8 @@ void usage() {
+                  "                       instead of the engine's own for the model\n"
+                  "  --tokens LIST        the prompt as comma-separated token IDS (required)\n"
+                  "  --tokens-file PATH   pretokenized prompt, commas or whitespace (alternative to --tokens)\n"
+-                 "  --ple-io direct|ram|mapped  n-gram table reads. direct (default): 4 KiB SSD\n"
++                 "  --ple-io auto|direct|ram|mapped  n-gram table reads. auto (default): ram when the table fits\n"
++                 "                       the RAM budget with 4 GiB to spare, else direct; direct: 4 KiB SSD\n"
+                  "                       reads, the table stays out of the engine's memory; ram: mmap with the whole table locked in RAM at start;\n"
+                  "                       mapped: a Q8_0 table in mapped host memory the verifier gathers from directly (GB10 unified memory)\n"
+                  "  --ple-row-cache N    bounded cache of fetched rows, 90 B each (default 1048576; 0 = off)\n"
+diff --git a/src/program/generate/adapter.cpp b/src/program/generate/adapter.cpp
+index c85ad644..0c33b2b9 100644
+--- a/src/program/generate/adapter.cpp
++++ b/src/program/generate/adapter.cpp
+@@ -460,7 +460,7 @@ int run_session_model(basalt::program::CommonOptions& o, const basalt::model::Mo
+         lreq.draft_experts = o.draft_experts;
+         lreq.diag_tier_frozen = o.diag_tier_frozen;
+         lreq.kv = o.kv;
+-        lreq.ple_io = o.ple_io;
++        lreq.ple_io = o.ple_io == "auto" ? "direct" : o.ple_io;   // only qwen4exp resolves auto
+         lreq.rope = o.rope;
+         lreq.route = o.route;
+         lreq.kv_resident = o.kv_resident;
+-- 
+2.56.0.windows.1
+

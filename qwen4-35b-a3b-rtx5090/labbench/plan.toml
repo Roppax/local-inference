@@ -1,0 +1,118 @@
+# Qwen4-35B-A3B on BigBox's RTX 5090: our Basalt fork (Maxrio9/basalt d3ddafb4 + basalt-hc-5090 4326d34a)
+# against the stock d3ddafb4 binary, on the earlier sweep's suites (same tasks, sizes and grading).
+# The fork runs on its defaults (--ple-io auto, full DFlash2 windows, the bit-plane head for greedy rows); the stock
+# profile repeats the earlier sweep's command (direct n-gram reads, policy 0 by flag).
+
+[run]
+name = "qwen4-35b-a3b-rtx5090-hc"
+model = "Qwen4-35B-A3B"
+gpu = "RTX 5090"
+port = 18790
+lmstudio = "ignore"     # LM Studio's server is stopped and holds no model for this work
+max_used_mib = 2048
+
+[engines.basalt-hc]
+version = "Maxrio9/basalt@d3ddafb4 + basalt-hc-5090@4326d34a (sm_120, CUDA 13.0)"
+reserve_tokens = 8
+cwd = "~/lab/.venvs/basalt-hc/src"
+env.PATH = "~/lab/.venvs/basalt-d3ddafb4/venv/bin:/usr/lib/wsl/lib:/usr/local/bin:/usr/bin:/bin"
+env.LD_LIBRARY_PATH = "~/lab/.venvs/llama-b12992-sm120/tooling/lib/python3.13/site-packages/nvidia/cu13/lib"
+command = ["bin/basalt", "serve", "--model", "{weights_path}", "--host", "127.0.0.1", "--port", "{port}",
+           "--gpu", "0", "--kv", "int8", "--resident-experts", "--prompt-cache", "0",
+           "--max-context", "{window}", "--max-running", "1", "--kv-resident", "0",
+           "--answer-room", "0", "--thinking-loop-tokens", "0"]
+
+[engines.basalt]
+version = "Maxrio9/basalt@d3ddafb4 (sm_120, CUDA 13.0)"
+reserve_tokens = 8
+cwd = "~/lab/.venvs/basalt-d3ddafb4/src"
+env.PATH = "~/lab/.venvs/basalt-d3ddafb4/venv/bin:/usr/lib/wsl/lib:/usr/local/bin:/usr/bin:/bin"
+env.LD_LIBRARY_PATH = "~/lab/.venvs/llama-b12992-sm120/tooling/lib/python3.13/site-packages/nvidia/cu13/lib"
+command = ["bin/basalt", "serve", "--model", "{weights_path}", "--host", "127.0.0.1", "--port", "{port}",
+           "--gpu", "0", "--kv", "int8", "--ple-io", "direct", "--resident-experts", "--prompt-cache", "0",
+           "--max-context", "{window}", "--max-running", "1", "--kv-resident", "0",
+           "--expert-profile", "~/lab/.venvs/basalt-d3ddafb4/recipes/configs/profiles/qwen4exp-40x256.prof",
+           "--answer-room", "0", "--thinking-loop-tokens", "0"]
+
+[[suites.speed-128k]]
+task = "speed"
+sizes = [16384, 130560]
+repeats = 3
+discard = 1
+
+[[suites.hard-128k]]
+task = "hard"
+sizes = [114688]
+think = ["off", "on"]
+max_tokens = 16376
+
+[[suites.sweep]]
+task = "speed"
+sizes = [1024, 4096, 8192, 16384, 32768, 65536, 130560]
+repeats = 3
+discard = 1
+
+[[suites.sweep]]
+task = "speed"
+sizes = [262144]
+repeats = 2
+
+[[suites.sweep]]
+task = "speed"
+sizes = [522240]
+discard = 1
+
+[[suites.one-million]]
+task = "speed"
+sizes = [1046528]
+
+[[suites.one-million]]
+task = "hard"
+sizes = [1032192]
+think = ["on"]
+max_tokens = 16376
+
+[[profiles]]
+id = "hc-nvfp4-dflash2-131k"
+engine = "basalt-hc"
+weights = "jesdga/Qwen4-35B-A3B-Basalt@85d2c8607e (NVFP4, bundled DFlash2)"
+weights_path = "~/lab/.venvs/basalt-pack-85d2c86/Qwen4-35B-A3B-NVFP4.basalt"
+quant = "NVFP4"
+drafter = "dflash2 (fork defaults)"
+kv = "int8"
+window = 131072
+suites = ["speed-128k", "hard-128k"]
+
+[[profiles]]
+id = "stock-nvfp4-dflash2-131k"
+engine = "basalt"
+weights = "jesdga/Qwen4-35B-A3B-Basalt@85d2c8607e (NVFP4, bundled DFlash2)"
+weights_path = "~/lab/.venvs/basalt-pack-85d2c86/Qwen4-35B-A3B-NVFP4.basalt"
+quant = "NVFP4"
+drafter = "dflash2"
+kv = "int8"
+window = 131072
+args = ["--spec", "8", "--exp", "df2_max_t=8,df2_solo_policy=0"]
+suites = ["speed-128k"]
+
+[[profiles]]
+id = "hc-nvfp4-dflash2-524k"
+engine = "basalt-hc"
+weights = "jesdga/Qwen4-35B-A3B-Basalt@85d2c8607e (NVFP4, bundled DFlash2)"
+weights_path = "~/lab/.venvs/basalt-pack-85d2c86/Qwen4-35B-A3B-NVFP4.basalt"
+quant = "NVFP4"
+drafter = "dflash2 (fork defaults)"
+kv = "int8"
+window = 524288
+suites = ["sweep"]
+
+[[profiles]]
+id = "hc-nvfp4-dflash2-1m"
+engine = "basalt-hc"
+weights = "jesdga/Qwen4-35B-A3B-Basalt@85d2c8607e (NVFP4, bundled DFlash2)"
+weights_path = "~/lab/.venvs/basalt-pack-85d2c86/Qwen4-35B-A3B-NVFP4.basalt"
+quant = "NVFP4"
+drafter = "dflash2 (fork defaults)"
+kv = "int8"
+window = 1048576
+suites = ["one-million"]

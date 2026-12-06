@@ -1,0 +1,35 @@
+{
+  "submitter": "bigbox",
+  "date": "2026-12-05",
+  "commit": "d3ddafb4cd",
+  "preset": "community-1",
+  "model": "Qwen4-35B-A3B",
+  "gpus": [
+    {
+      "name": "RTX 5090",
+      "vram_gib": 32,
+      "power_w": 575,
+      "pcie": "5.0 x16",
+      "h2d_gbps": 57.9
+    }
+  ],
+  "ram_gib": 47,
+  "cpu": "AMD Ryzen 9 9950X, 12 cores",
+  "ram_gbps": 66.0,
+  "os": "WSL2",
+  "quant": "unknown",
+  "kv": "int8",
+  "prefill_16k_tps": 16096.5,
+  "prefill_64k_tps": 18898.4,
+  "decode_tps": 894.5,
+  "decode_conv_tps": 513.7,
+  "decode_struct_tps": 1220.3,
+  "decode_prose_tps": 459.7,
+  "accept_conv_pct": 53.0,
+  "accept_struct_pct": 93.6,
+  "accept_prose_pct": 44.6,
+  "draft_len_conv": 2.7,
+  "draft_len_struct": 6.7,
+  "draft_len_prose": 2.4,
+  "engine_args": "--gpu 0 --max-context 66661 --kv int8"
+}

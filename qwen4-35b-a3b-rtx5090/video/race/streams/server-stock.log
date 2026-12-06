@@ -1,0 +1,27 @@
+[server] legend   pp=prompt read  tg=generation  c=cached  acc=drafts accepted  dl=tokens per window  hit=expert cache  pcie=routed experts over PCIe
+[server] ready    http://127.0.0.1:18790/v1  openai+anthropic  stats http://127.0.0.1:18790/
+[server] Qwen4-35B-A3B  kv=int8 ctx=16384 prompt-cache=0 max-running=1 spec=8 temp=1.0 top_p=0.95 top_k=20
+[server] engine log: ~/.cache/basalt/c574944cd5f5af22/engine.log
+[server] planning weight allocation
+[server] warning: the n-gram table (~/lab/.venvs/basalt-pack-85d2c86/Qwen4-35B-A3B-NVFP4.basalt) is on a rotational disk (sdd): --ple-io direct reads it at random and can stall a prompt for minutes. --ple-io ram (it then needs RAM for the table) or the model on an SSD is recommended
+[server] auto     ram-experts=4.3GB pool-affinity=auto pool=11
+[server] placed   ram 0.5GiB 0.3s
+[server] placed   cuda0 18.9GiB 5.3s
+[server] warning: the device-planned MoE tail is off: every expert is resident
+[server] loaded   19.4GiB 6.0s  cuda0=18.9GiB ram=0.5GiB
+[server] kv       0.1/0.3GiB cuda0 elastic slots=1
+[server] slots    slots 1 × up to 16384 ctx, others queue
+[server] weights  loaded, ctx=16384 images=off
+[server] s1 done  pp=29/0c 0.2s  tg=22 241.0t/s acc=22% dl=1.6  ttft=0.2s  end=stop
+[server] live | s1 tg=1/4000 | total 0t/s
+[server] live | s1 tg=749/4000 373.8t/s | total 374t/s
+[server] live | s1 tg=1614/4000 402.4t/s | total 402t/s
+[server] live | s1 tg=2473/4000 410.7t/s | total 411t/s
+[server] s1 done  pp=8502/0c 1.6s 5266t/s  tg=3010 410.5t/s acc=37% dl=2.5  ttft=1.6s  end=stop
+[server] s1 done  pp=29/0c 0.0s  tg=22 349.8t/s acc=22% dl=1.6  ttft=0.0s  end=stop
+[server] live | s1 tg=1/4000 | total 0t/s
+[server] live | s1 tg=782/4000 388.8t/s | total 389t/s
+[server] live | s1 tg=1586/4000 394.8t/s | total 395t/s
+[server] s1 done  pp=6285/0c 1.2s 5038t/s  tg=2210 394.6t/s acc=35% dl=2.5  ttft=1.3s  end=stop
+[server] stopping (Ctrl+C again to force)
+[server] stopped
